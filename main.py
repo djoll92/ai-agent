@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from google import genai
+import argparse
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
@@ -12,7 +13,13 @@ if api_key is None:
 # instanse of gemini client
 client = genai.Client(api_key=api_key)
 
-contents = "Why is Boot.dev such a great place to learn backend development? Use one paragraph maximum."
+# create parser object
+parser = argparse.ArgumentParser(description="Chatbot")
+# define the arguments we want to accept
+parser.add_argument("user_prompt", type=str, help="User prompt")
+args = parser.parse_args()
+# Now we can access `args.user_prompt`
+contents = args.user_prompt
 
 # GenerateContentResponse object
 response = client.models.generate_content(model=model, contents=contents)
