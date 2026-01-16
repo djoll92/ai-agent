@@ -4,6 +4,7 @@ from google import genai
 import argparse
 from google.genai import types
 from prompts import system_prompt
+from call_functions import available_functions
 
 def main():
     load_dotenv()
@@ -31,11 +32,14 @@ def main():
     # Create list of messages with the user_prompt argument ast he first message from user
     messages = [types.Content(role="user", parts=[types.Part(text=user_prompt)])]
 
+    config=types.GenerateContentConfig(
+        tools=[available_functions], system_instruction=system_prompt, temperature=0
+    )
     # GenerateContentResponse object
     response = client.models.generate_content(
         model=model,
         contents=messages,
-        config = types.GenerateContentConfig(system_instruction=system_prompt, temperature=0)
+        config = config
     )
     usage_metadata = response.usage_metadata
 
@@ -49,7 +53,13 @@ def main():
         print(f"Prompt tokens: {prompt_tokens}")
         print(f"Response tokens: {response_tokens}")
 
-    print(response.text)
+    # Check if it is None
+    if response.function_calls:
+        # Loop through list of FunctionCall objects
+        for function_call in response.function_calls:
+            print(f"Calling function: {function_call.name}({function_call.args})")
+    else:
+        print(response.text)
 
 
 if __name__ == "__main__":
