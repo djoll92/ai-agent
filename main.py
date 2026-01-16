@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 from google import genai
 import argparse
 from google.genai import types
+from prompts import system_prompt
 
 def main():
     load_dotenv()
@@ -31,7 +32,11 @@ def main():
     messages = [types.Content(role="user", parts=[types.Part(text=user_prompt)])]
 
     # GenerateContentResponse object
-    response = client.models.generate_content(model=model, contents=messages)
+    response = client.models.generate_content(
+        model=model,
+        contents=messages,
+        config = types.GenerateContentConfig(system_instruction=system_prompt, temperature=0)
+    )
     usage_metadata = response.usage_metadata
 
     if usage_metadata is None:
