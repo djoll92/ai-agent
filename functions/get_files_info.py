@@ -6,7 +6,6 @@ def join_paths(first_path, second_path):
 
 def get_files_info(working_directory, directory="."):
 	try:
-
 		working_dir_abs = os.path.abspath(working_directory)
 		target_dir_abs = join_paths(working_dir_abs, directory)
 		# Will be True or False
@@ -35,4 +34,4 @@ def get_files_info(working_directory, directory="."):
 			dir_data_map
 		)))
 	except Exception as err:
-		return f"Error: {err}"
+		return f"Error: Cannot list directory - {err}"
