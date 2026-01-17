@@ -5,6 +5,7 @@ import argparse
 from google.genai import types
 from prompts import system_prompt
 from call_functions import available_functions, call_function
+from config import MAX_ITERATIONS
 
 def main():
     load_dotenv()
@@ -35,52 +36,61 @@ def main():
     config=types.GenerateContentConfig(
         tools=[available_functions], system_instruction=system_prompt, temperature=0
     )
-    # GenerateContentResponse object
-    response = client.models.generate_content(
-        model=model,
-        contents=messages,
-        config = config
-    )
-    usage_metadata = response.usage_metadata
 
-    if usage_metadata is None:
-        raise RuntimeError("Usage data is unavailable due to failed API request.")
-    prompt_tokens = usage_metadata.prompt_token_count
-    response_tokens = usage_metadata.candidates_token_count
+    for _ in range(MAX_ITERATIONS):
+        # GenerateContentResponse object
+        response = client.models.generate_content(
+            model=model,
+            contents=messages,
+            config = config
+        )
+        usage_metadata = response.usage_metadata
 
-    if verbose:
-        print(f"User prompt: {user_prompt}")
-        print(f"Prompt tokens: {prompt_tokens}")
-        print(f"Response tokens: {response_tokens}")
+        if usage_metadata is None:
+            raise RuntimeError("Usage data is unavailable due to failed API request.")
+        prompt_tokens = usage_metadata.prompt_token_count
+        response_tokens = usage_metadata.candidates_token_count
 
-    # Check if function_calls is None
-    if response.function_calls:
-        function_results = []
-        # Loop through list of FunctionCall objects
-        for function_call in response.function_calls:
-            function_call_result = call_function(function_call)
+        if verbose:
+            print(f"User prompt: {user_prompt}")
+            print(f"Prompt tokens: {prompt_tokens}")
+            print(f"Response tokens: {response_tokens}")
 
-            # should be non-empty list
-            parts = function_call_result.parts
-            if not parts or len(parts) == 0:
-                raise Exception("Error: types.Content returned from function's call doesn't have non-empty parts list.")
-            
-            # should be FunctionResponse object
-            function_response = function_call_result.parts[0].function_response
-            if not function_response:
-                raise Exception("Error: First element of types.Content parts list is not a valid FunctionResponse object.")
-            
-            # should be asctual function result
-            response = function_call_result.parts[0].function_response.response
-            if not response:
-                raise Exception("Error: The resulting FunctionResponse.response is None.")
-            
-            function_results.append(parts[0])
-            if verbose:
-                print(f"-> {function_call_result.parts[0].function_response.response}")
-    else:
-        print(response.text)
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate.content)
 
+        # Check if function_calls is None
+        if response.function_calls:
+            function_responses = []
+            # Loop through list of FunctionCall objects
+            for function_call in response.function_calls:
+                function_call_result = call_function(function_call)
+
+                # should be non-empty list
+                parts = function_call_result.parts
+                if not parts:
+                    raise Exception("Error: types.Content returned from function's call doesn't have non-empty parts list.")
+                
+                # should be FunctionResponse object
+                function_response = function_call_result.parts[0].function_response
+                if not function_response:
+                    raise Exception("Error: First element of types.Content parts list is not a valid FunctionResponse object.")
+                
+                # should be asctual function result
+                response = function_call_result.parts[0].function_response.response
+                if not response:
+                    raise Exception("Error: The resulting FunctionResponse.response is None.")
+                
+                function_responses.append(parts[0])
+                if verbose:
+                    print(f"-> {function_call_result.parts[0].function_response.response}")
+            messages.append(types.Content(role="user", parts=function_responses))
+        else:
+            print(response.text)
+            return
+    print("LLM was unable to produce response in {MAX_ITERATIONS} iterations.")
+    exit(1)
 
 if __name__ == "__main__":
     main()
