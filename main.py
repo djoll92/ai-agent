@@ -4,7 +4,7 @@ from google import genai
 import argparse
 from google.genai import types
 from prompts import system_prompt
-from call_functions import available_functions
+from call_functions import available_functions, call_function
 
 def main():
     load_dotenv()
@@ -53,11 +53,31 @@ def main():
         print(f"Prompt tokens: {prompt_tokens}")
         print(f"Response tokens: {response_tokens}")
 
-    # Check if it is None
+    # Check if function_calls is None
     if response.function_calls:
+        function_results = []
         # Loop through list of FunctionCall objects
         for function_call in response.function_calls:
-            print(f"Calling function: {function_call.name}({function_call.args})")
+            function_call_result = call_function(function_call)
+
+            # should be non-empty list
+            parts = function_call_result.parts
+            if not parts or len(parts) == 0:
+                raise Exception("Error: types.Content returned from function's call doesn't have non-empty parts list.")
+            
+            # should be FunctionResponse object
+            function_response = function_call_result.parts[0].function_response
+            if not function_response:
+                raise Exception("Error: First element of types.Content parts list is not a valid FunctionResponse object.")
+            
+            # should be asctual function result
+            response = function_call_result.parts[0].function_response.response
+            if not response:
+                raise Exception("Error: The resulting FunctionResponse.response is None.")
+            
+            function_results.append(parts[0])
+            if verbose:
+                print(f"-> {function_call_result.parts[0].function_response.response}")
     else:
         print(response.text)
 
